@@ -1,32 +1,93 @@
-# React + TypeScript + Vite
+# Reservas — private-lesson booking, zero cost, zero servers
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A booking web app for my private lessons. A student opens a link, picks a duration, a day and a start time from my real free slots, and confirms. The app creates the event in my Google Calendar with a Google Meet link, invites the student by email, and notifies me. No more back-and-forth messages to agree on times.
 
-Currently, two official plugins are available:
+**Live:** `https://dondarjl.github.io/reservas-clases/` (requires the private access code in the link, `?c=...`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+<!-- Add screenshots: docs/screenshot-mobile.png, docs/screenshot-desktop.png -->
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- 5-step booking flow: duration → day (monthly calendar) → start time → details → confirmation
+- Durations from 60 to 180 minutes in 15-minute steps; only start times that fit the **whole** class are offered
+- Availability computed from my weekly schedule minus anything busy in Google Calendar (classes, blocks, holidays), so Google Calendar is also my admin panel
+- No overlapping bookings, even with simultaneous requests (script-level lock)
+- Google Meet link + email invitation to the student, and an email summary to me
+- Always shown in Europe/Madrid time; responsive; light/dark mode; keyboard accessible; respects `prefers-reduced-motion`
+- Next free slots shortcut, remembered student details, short-lived availability cache
 
-## Expanding the Oxlint configuration
+## Architecture
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```mermaid
+flowchart LR
+  S[Student browser<br/>React + TypeScript] -- GET availability / POST booking --> A[Google Apps Script<br/>web app, runs as me]
+  A -- free/busy, create event + Meet --> C[(Google Calendar)]
+  A -- summary email --> M[Gmail]
+  C -- invitation --> S2[Student email]
+  G[GitHub Pages<br/>static frontend] --> S
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+| Layer | Choice |
+|---|---|
+| Frontend | Vite + React + TypeScript, plain CSS, no UI library |
+| Backend | Google Apps Script web app (`backend/Code.gs`), Calendar advanced service |
+| Hosting | GitHub Pages, deployed by GitHub Actions on every push to `main` |
+| Data store | None. Google Calendar is the single source of truth |
+
+## How availability works
+
+For a chosen duration, the backend walks the next 60 days, generates start times every 15 minutes inside the weekly schedule, and keeps a start only if `[start, start + duration]` fits inside the working range and overlaps no busy interval returned by the Calendar free/busy API. A booking made 16:00–17:30 therefore makes 17:30 the next available start. On confirmation the same check runs again inside `LockService.getScriptLock()`, so two simultaneous requests are processed one after the other and cannot double-book. Local times are parsed with `Utilities.parseDate` in `Europe/Madrid`, so DST changes are handled by the platform.
+
+## Design decisions
+
+My first version was Next.js + Google Calendar API with OAuth. It worked, but running it for real exposed three blockers, so I redesigned it:
+
+| Problem | Consequence | Decision |
+|---|---|---|
+| OAuth app in "Testing" mode | Refresh token expires every 7 days | Run the backend as an Apps Script web app under my own account: no OAuth client, no tokens |
+| Publishing the OAuth app | Requires a verified domain and privacy pages | Not needed anymore |
+| Free hosting for a backend | Static-only hosts (GitHub Pages) can't run it; others have commercial-use terms | Static frontend + Apps Script backend |
+| Concurrency | Calendar alone has no transactions | `LockService` around check-and-insert |
+
+Also deliberate: no database and no admin panel for 3–4 students; Google Calendar already covers viewing, moving, cancelling and blocking time.
+
+## Security notes
+
+- The web app URL and access code are visible in the static frontend, so the code is a light barrier, not authentication.
+- Accepted risk: anyone with the link could trigger invitations to arbitrary emails from my account. Apps Script quotas (100 recipients/day) cap the damage; an allow-list of student emails is the planned fix if usage grows.
+- No secrets live in the repository: authorization is held by Google inside the script.
+
+## Setup
+
+**Backend**
+1. Create a project at [script.google.com](https://script.google.com), paste `backend/Code.gs`, and replace the manifest with `backend/appsscript.json`.
+2. Set `CONFIG.code`, the schedule and durations at the top of `Code.gs`.
+3. Run `autorizar` once, then *Deploy → New deployment → Web app* (execute as **me**, access **anyone**). Copy the `/exec` URL.
+4. After code changes, publish a **new version** of the deployment.
+
+**Frontend**
+```bash
+npm install
+# put the /exec URL in src/config.ts
+npm run dev        # http://localhost:5173/?c=YOUR_CODE
+npm run build
+```
+Push to `main`; the workflow in `.github/workflows/deploy.yml` publishes to GitHub Pages (Settings → Pages → Source: GitHub Actions).
+
+## Structure
+
+```
+backend/Code.gs            availability + booking + notification
+backend/appsscript.json    manifest (time zone, Calendar service, web app access)
+src/App.tsx                5-step booking UI
+src/api.ts, src/config.ts  API client and backend URL
+src/index.css              styles (light/dark, reduced motion)
+.github/workflows/         GitHub Pages deployment
+```
+
+## Roadmap
+
+- Allow-list of student emails
+- Student-side cancel / reschedule links
+- Unit tests for the availability logic (TypeScript backend via `clasp`)
+- Optional v2: Next.js + database + custom domain if the number of students grows

@@ -41,3 +41,16 @@ a.primary { display: block; text-align: center; text-decoration: none; }
 .day:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .day.on { background: var(--accent); }
 .crumbs { font-weight: 600; margin-top: .75rem; }
+
+/* Movimiento y estados (150-200 ms, sin animaciones decorativas continuas) */
+section { animation: enter .2s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+.chip, .day, .icon, .primary, .secondary, .link { transition: background-color .15s, border-color .15s, color .15s, transform .15s; }
+.chip:active:not(:disabled), .day:active:not(:disabled), .primary:active:not(:disabled) { transform: scale(.97); }
+.link { display: inline-flex; align-items: center; gap: .25rem; min-height: 44px; }
+.icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; }
+.skeleton { display: block; height: 2.9rem; border-color: transparent; background: linear-gradient(90deg, var(--line), transparent, var(--line)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.ok { color: var(--accent); animation: pop .3s ease-out; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

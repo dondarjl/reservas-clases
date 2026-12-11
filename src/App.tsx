@@ -36,6 +36,12 @@ const endTime = (t: string, m: number) => {
   return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
 };
 
+const Chevron = ({ dir }: { dir: 'l' | 'r' }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={dir === 'l' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+  </svg>
+);
+
 const times0 = (days: Days, d: string, am: boolean) => (days[d] ?? []).filter((t) => (t < '14:00') === am);
 
 function Calendar({ days, value, onPick }: { days: Days; value: string; onPick: (d: string) => void }) {
@@ -49,9 +55,9 @@ function Calendar({ days, value, onPick }: { days: Days; value: string; onPick: 
   return (
     <div className="cal">
       <div className="cal-head">
-        <button className="icon" onClick={() => shift(-1)} disabled={ym <= keys[0].slice(0, 7)} aria-label="Mes anterior">‹</button>
+        <button className="icon" onClick={() => shift(-1)} disabled={ym <= keys[0].slice(0, 7)} aria-label="Mes anterior"><Chevron dir="l" /></button>
         <strong>{MONTHS[m - 1]} {y}</strong>
-        <button className="icon" onClick={() => shift(1)} disabled={ym >= keys[keys.length - 1].slice(0, 7)} aria-label="Mes siguiente">›</button>
+        <button className="icon" onClick={() => shift(1)} disabled={ym >= keys[keys.length - 1].slice(0, 7)} aria-label="Mes siguiente"><Chevron dir="r" /></button>
       </div>
       <div className="cal-grid">
         {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => <span key={d} className="dow">{d}</span>)}
@@ -146,6 +152,7 @@ export default function App() {
 
       {done ? (
         <section>
+          <svg className="ok" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
           <h2 tabIndex={-1}>¡Clase reservada!</h2>
           <p>{dateLabel(date)}, de {time} a {endTime(time, minutes)} ({dur(minutes)}).</p>
           <p className="muted">Te hemos enviado la invitación con el enlace de Google Meet a {form.email}.</p>
@@ -154,12 +161,14 @@ export default function App() {
         </section>
       ) : (
         <>
-          {step > 1 && <button className="link" onClick={() => setStep(step - 1)}>← Atrás</button>}
+          {step > 1 && <button className="link" onClick={() => setStep(step - 1)}><Chevron dir="l" /> Atrás</button>}
 
           {step === 1 && (
             <section>
               <h2 tabIndex={-1}>¿Cuánto debe durar la clase?</h2>
-              {!durations.length && !error && <p className="muted">Cargando…</p>}
+              {!durations.length && !error && (
+                <div className="chips" aria-busy="true">{Array.from({ length: 9 }, (_, i) => <span key={i} className="chip skeleton" />)}</div>
+              )}
               <div className="chips">
                 {durations.map((m) => (
                   <button key={m} className="chip" disabled={busy} onClick={() => pickDuration(m)}>{dur(m)}</button>

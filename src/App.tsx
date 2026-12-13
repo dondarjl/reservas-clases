@@ -11,6 +11,15 @@ const ERRORS: Record<string, string> = {
 };
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+type Theme = 'light' | 'dark';
+const THEME_KEY = 'reservas-theme';
+function initialTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === 'light' || t === 'dark') { document.documentElement.dataset.theme = t; return t; }
+  } catch { /* sin almacenamiento */ }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 const FORM_KEY = 'reservas-form';
 const cache = new Map<number, { at: number; days: Days }>(); // disponibilidad reciente por duración
 const dateShort = (d: string) =>
@@ -86,6 +95,13 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const toggleTheme = () => {
+    const t: Theme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(t);
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem(THEME_KEY, t); } catch { /* sin almacenamiento */ }
+  };
 
   const loadConfig = () => {
     setError('');
@@ -140,6 +156,14 @@ export default function App() {
 
   return (
     <main className="card">
+      <button className="theme" onClick={toggleTheme}
+        aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {theme === 'dark'
+            ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>
+            : <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />}
+        </svg>
+      </button>
       <header>
         <h1>Reserva tu clase</h1>
         <p className="muted">Horas en hora de Madrid</p>

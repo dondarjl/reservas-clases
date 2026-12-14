@@ -4,7 +4,12 @@ A booking web app for my private lessons. A student opens a link, picks a durati
 
 **Live:** `https://dondarjl.github.io/reservas-clases/` (requires the private access code in the link, `?c=...`)
 
-<!-- Add screenshots: docs/screenshot-mobile.png, docs/screenshot-desktop.png -->
+<p>
+  <img src="docs/screenshot-desktop.png" alt="Time selection step on desktop (light mode)" width="520">
+  <img src="docs/screenshot-mobile.png" alt="Day selection step on mobile (dark mode)" width="220">
+</p>
+
+<sub>Screenshots use sample data.</sub>
 
 ## Features
 
@@ -91,3 +96,7 @@ src/index.css              styles (light/dark, reduced motion)
 - Student-side cancel / reschedule links
 - Unit tests for the availability logic (TypeScript backend via `clasp`)
 - Optional v2: Next.js + database + custom domain if the number of students grows
+
+## License
+
+MIT, see [LICENSE](LICENSE).

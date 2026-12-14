@@ -68,12 +68,13 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - [x] Configuración: duraciones y horario editables en `CONFIG` al inicio de `Code.gs`
 - [x] Publicado en GitHub Pages (repositorio `reservas-clases`, despliegue automático con GitHub Actions)
 - [ ] Probar con un alumno real
-- [ ] README para el portfolio (arquitectura y decisiones)
-- [ ] Limpieza del prototipo Next.js: revocar el acceso de Google y borrar el cliente OAuth y `.env.local`
+- [x] README para el portfolio (en inglés) y manual para alumnos (`MANUAL_ALUMNOS.md`, con marcadores de capturas)
+- [X] Limpieza del prototipo Next.js: revocar el acceso de Google y borrar el cliente OAuth y `.env.local`
 
 ## 10. Registro de sesiones
 
 - **2026-12-03/04:** planificación, esqueleto Next.js, Google Cloud, OAuth, prueba de reserva real, aviso al profesor por Gmail. Desfase de día resuelto (zona horaria del calendario).
 - **2026-12-09:** valoración de la propuesta ampliada. Se descarta panel y base de datos, se aprueba la regla de solapes en pasos de 30 min y se decide migrar a GitHub Pages + Apps Script.
 - **2026-12-09 (después):** prueba técnica de Apps Script superada en todos los puntos (evento con Meet, invitación, aviso por correo, lectura de ocupado y llamada desde página estática). Siguiente: construir el backend definitivo y el frontend.
-- **2026-12-09 (después):** backend definitivo y frontend validados; mejoras de interfaz (próximos huecos, franjas mañana/tarde, datos recordados, resumen de lo elegido), corregido un error de mayúsculas en la confirmación; revisión con el detector de Impeccable sin hallazgos; web publicada en GitHub Pages y funcionando.s
+- **2026-12-09 (después):** backend definitivo y frontend validados; mejoras de interfaz (próximos huecos, franjas mañana/tarde, datos recordados, resumen de lo elegido), corregido un error de mayúsculas en la confirmación; revisión con el detector de Impeccable sin hallazgos; web publicada en GitHub Pages y funcionando.
+- **2026-12-13:** modo claro/oscuro con interruptor, iconos y estados de carga, `index.html` (idioma, título, noindex, sin parpadeo del tema), favicon propio, LICENSE y capturas del README. Pendiente: limpieza del prototipo antiguo (revocar acceso y cerrar proyecto de Google Cloud), código de acceso en propiedades del script, capturas del manual y lanzamiento con alumnos.

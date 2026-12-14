@@ -45,6 +45,8 @@ const endTime = (t: string, m: number) => {
   return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
 };
 
+const range = (t: string, m: number) => `${t}-${endTime(t, m)}`;
+
 const Chevron = ({ dir }: { dir: 'l' | 'r' }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={dir === 'l' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
@@ -151,7 +153,7 @@ export default function App() {
   const next = Object.keys(days).sort().slice(0, 3).map((d) => ({ d, t: days[d][0] }));
   const parts = [['Mañana', times0(days, date, true)], ['Tarde', times0(days, date, false)]] as const;
   const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
-  const valid = form.name.trim().length > 1 && /^\S+@\S+\.\S+$/.test(form.email);
+  const valid = form.name.trim().length > 1 && form.subject.trim().length > 0 && /^\S+@\S+\.\S+$/.test(form.email);
   const times = days[date] ?? [];
 
   return (
@@ -166,11 +168,11 @@ export default function App() {
       </button>
       <header>
         <h1>Reserva tu clase</h1>
-        <p className="muted">Horas en hora de Madrid</p>
+        <p className="muted">Horas en horario de España (CET, UTC+1)</p>
         {!done && <div className="bar" aria-hidden="true"><i style={{ width: `${step * 20}%` }} /></div>}
       </header>
       {!done && step > 1 && (
-        <p className="muted crumbs">{[dur(minutes), date && dateShort(date), time].filter(Boolean).join(' · ')}</p>
+        <p className="muted crumbs">{[dur(minutes), date && dateShort(date), time && range(time, minutes)].filter(Boolean).join(' · ')}</p>
       )}
       {error && <p role="alert" className="error">{error}</p>}
 
@@ -178,7 +180,7 @@ export default function App() {
         <section>
           <svg className="ok" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>
           <h2 tabIndex={-1}>¡Clase reservada!</h2>
-          <p>{dateLabel(date)}, de {time} a {endTime(time, minutes)} ({dur(minutes)}).</p>
+          <p>{dateLabel(date)}, {range(time, minutes)} ({dur(minutes)}).</p>
           <p className="muted">Te hemos enviado la invitación con el enlace de Google Meet a {form.email}.</p>
           {meet && <a className="primary" href={meet} target="_blank" rel="noreferrer">Abrir Google Meet</a>}
           <button className="secondary" onClick={again}>Reservar otra clase</button>
@@ -189,7 +191,7 @@ export default function App() {
 
           {step === 1 && (
             <section>
-              <h2 tabIndex={-1}>¿Cuánto debe durar la clase?</h2>
+              <h2 tabIndex={-1}>¿Cuánto tiempo debe durar la clase?</h2>
               {!durations.length && !error && (
                 <div className="chips" aria-busy="true">{Array.from({ length: 9 }, (_, i) => <span key={i} className="chip skeleton" />)}</div>
               )}
@@ -242,9 +244,9 @@ export default function App() {
           {step === 4 && (
             <section>
               <h2 tabIndex={-1}>Tus datos</h2>
-              <label>Nombre y apellidos<input value={form.name} onChange={set('name')} autoComplete="name" /></label>
+              <label>Nombre<input value={form.name} onChange={set('name')} autoComplete="name" /></label>
               <label>Correo electrónico<input type="email" value={form.email} onChange={set('email')} autoComplete="email" /></label>
-              <label>Asignatura (opcional)<input value={form.subject} onChange={set('subject')} /></label>
+              <label>Asignatura<input value={form.subject} onChange={set('subject')} /></label>
               <label>Comentarios (opcional)<input value={form.notes} onChange={set('notes')} /></label>
               <button className="primary" disabled={!valid} onClick={() => setStep(5)}>Continuar</button>
             </section>
@@ -255,10 +257,10 @@ export default function App() {
               <h2 tabIndex={-1}>Confirma tu reserva</h2>
               <dl className="summary">
                 <dt>Día</dt><dd>{dateLabel(date)}</dd>
-                <dt>Hora</dt><dd>{time} – {endTime(time, minutes)}</dd>
+                <dt>Hora</dt><dd>{range(time, minutes)}</dd>
                 <dt>Duración</dt><dd>{dur(minutes)}</dd>
                 <dt>Alumno</dt><dd>{form.name} ({form.email})</dd>
-                {form.subject && (<><dt>Asignatura</dt><dd>{form.subject}</dd></>)}
+                <dt>Asignatura</dt><dd>{form.subject}</dd>
                 {form.notes && (<><dt>Comentarios</dt><dd>{form.notes}</dd></>)}
               </dl>
               <button className="primary" disabled={busy} onClick={confirm}>{busy ? 'Reservando…' : 'Confirmar reserva'}</button>

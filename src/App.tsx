@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { book, getAvailability, getConfig } from './api';
 import type { Days } from './api';
+import { BRAND } from './brand';
 
 const ERRORS: Record<string, string> = {
   code: 'Este enlace no es válido. Pídeme uno nuevo.',
@@ -20,6 +21,10 @@ function initialTheme(): Theme {
   } catch { /* sin almacenamiento */ }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
+const WELCOME_KEY = 'reservas-welcome';
+const seenWelcome = () => {
+  try { return BRAND.showOnce && localStorage.getItem(WELCOME_KEY) === '1'; } catch { return false; }
+};
 const FORM_KEY = 'reservas-form';
 const cache = new Map<number, { at: number; days: Days }>(); // disponibilidad reciente por duración
 const dateShort = (d: string) =>
@@ -98,6 +103,11 @@ export default function App() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [welcome, setWelcome] = useState(() => !seenWelcome());
+  const start = () => {
+    try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* sin almacenamiento */ }
+    setWelcome(false);
+  };
   const toggleTheme = () => {
     const t: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(t);
@@ -166,6 +176,22 @@ export default function App() {
             : <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />}
         </svg>
       </button>
+      {welcome ? (
+        <section className="welcome">
+          {BRAND.logo
+            ? <img src={BRAND.logo} alt="" width="64" height="64" />
+            : (
+              <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4.5" width="18" height="16" rx="3" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 15l2.2 2.2L15.5 13" />
+              </svg>
+            )}
+          <h1>{BRAND.name}</h1>
+          <p className="muted">{BRAND.tagline}</p>
+          <ul>{BRAND.points.map((p) => <li key={p}>{p}</li>)}</ul>
+          <button className="primary" onClick={start}>{BRAND.button}</button>
+        </section>
+      ) : (
+        <>
       <header>
         <h1>Reserva tu clase</h1>
         <p className="muted">Horas en horario de España (CET, UTC+1)</p>
@@ -266,6 +292,8 @@ export default function App() {
               <button className="primary" disabled={busy} onClick={confirm}>{busy ? 'Reservando…' : 'Confirmar reserva'}</button>
             </section>
           )}
+        </>
+      )}
         </>
       )}
     </main>

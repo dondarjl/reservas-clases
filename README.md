@@ -18,7 +18,9 @@ A booking web app for my private lessons. A student opens a link, picks a durati
 - Availability computed from my weekly schedule minus anything busy in Google Calendar (classes, blocks, holidays), so Google Calendar is also my admin panel
 - No overlapping bookings, even with simultaneous requests (script-level lock)
 - Google Meet link + email invitation to the student, and an email summary to me
-- Always shown in Europe/Madrid time; responsive; light/dark mode; keyboard accessible; respects `prefers-reduced-motion`
+- Branded welcome screen (name, tagline, logo) editable in `src/brand.ts`
+- Required student name, email and subject; optional comments
+- Times shown in Spanish time (Europe/Madrid); responsive; light/dark mode with manual toggle; keyboard accessible; respects `prefers-reduced-motion`
 - Next free slots shortcut, remembered student details, short-lived availability cache
 
 ## Architecture
@@ -58,7 +60,7 @@ Also deliberate: no database and no admin panel for 3–4 students; Google Calen
 
 ## Security notes
 
-- The web app URL and access code are visible in the static frontend, so the code is a light barrier, not authentication.
+- The web app URL is visible in the static frontend and the access code travels in the shared link, so the code is a light barrier, not authentication.
 - Accepted risk: anyone with the link could trigger invitations to arbitrary emails from my account. Apps Script quotas (100 recipients/day) cap the damage; an allow-list of student emails is the planned fix if usage grows.
 - No secrets live in the repository: authorization is held by Google inside the script.
 
@@ -73,7 +75,7 @@ Also deliberate: no database and no admin panel for 3–4 students; Google Calen
 **Frontend**
 ```bash
 npm install
-# put the /exec URL in src/config.ts
+# put the /exec URL in src/config.ts and your name/texts in src/brand.ts
 npm run dev        # http://localhost:5173/?c=YOUR_CODE
 npm run build
 ```
@@ -84,16 +86,22 @@ Push to `main`; the workflow in `.github/workflows/deploy.yml` publishes to GitH
 ```
 backend/Code.gs            availability + booking + notification
 backend/appsscript.json    manifest (time zone, Calendar service, web app access)
-src/App.tsx                5-step booking UI
+src/App.tsx                welcome screen + 5-step booking UI
+src/brand.ts               name, tagline and welcome texts
 src/api.ts, src/config.ts  API client and backend URL
 src/index.css              styles (light/dark, reduced motion)
+index.html, public/        page metadata, favicon, link-preview image
 .github/workflows/         GitHub Pages deployment
+MANUAL_ALUMNOS.md, img/    student guide (Spanish) and its screenshots
+docs/                      README screenshots
+PROJECT.md                 project context and progress log
 ```
 
 ## Roadmap
 
 - Allow-list of student emails
 - Student-side cancel / reschedule links
+- Server-side validation of required fields (subject is enforced in the UI only)
 - Unit tests for the availability logic (TypeScript backend via `clasp`)
 - Optional v2: Next.js + database + custom domain if the number of students grows
 

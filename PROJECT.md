@@ -10,18 +10,19 @@ Objetivos: (1) que me sea útil de verdad a mí y a mis alumnos; (2) que sea un 
 
 ## 2. Experiencia del alumno (en pasos)
 
-1. **Duración:** elige cuánto dura la clase (duraciones definidas en la configuración; por definir, propuesta 60/90/120 min).
+0. **Portada:** pantalla de marca (`src/brand.ts`) con botón para continuar; se muestra siempre al abrir el enlace.
+1. **Duración:** de 60 a 180 minutos, de 15 en 15 (configurable en `CONFIG` de `Code.gs`).
 2. **Fecha:** calendario mensual; días sin disponibilidad deshabilitados.
 3. **Hora:** botones con las horas de inicio posibles según la duración; si no hay, mensaje de que no quedan horarios ese día.
-4. **Datos:** nombre y apellidos, correo, asignatura (opcional), comentarios (opcional).
-5. **Confirmación:** resumen con fecha, hora y duración; al confirmar se reserva y se envían los correos.
+4. **Datos:** nombre, correo y asignatura (obligatorios), comentarios (opcional). La asignatura solo se exige en la interfaz.
+5. **Confirmación:** resumen con día, horario de inicio y fin (16:00-17:00) y duración; al confirmar se reserva y se envían los correos.
 
-Diseño minimalista tipo Calendly / Microsoft Bookings, responsive (móvil y ordenador). Horas siempre en **Europe/Madrid**, indicándolo en pantalla. Objetivo: reservar en menos de un minuto.
+Diseño minimalista tipo Calendly / Microsoft Bookings, responsive (móvil y ordenador). Horas siempre en **Europe/Madrid**; la interfaz indica «horario de España (CET, UTC+1)» (en verano España está en UTC+2, así que esa etiqueta es inexacta de finales de marzo a finales de octubre). Objetivo: reservar en menos de un minuto.
 
 ## 3. Reglas de disponibilidad
 
 - Se parte de mi horario habitual y se descuenta todo lo ocupado en mi Google Calendar (clases, bloqueos, vacaciones).
-- Los inicios se calculan **cada 30 minutos**, y solo se ofrecen los que permiten acabar la clase entera dentro del horario y sin tocar nada ocupado.
+- Los inicios se calculan **cada 15 minutos** (coherente con las duraciones de 15 en 15), y solo se ofrecen los que permiten acabar la clase entera dentro del horario y sin tocar nada ocupado.
 - Nunca dos reservas solapadas. Ejemplo: si hay clase el martes de 16:00 a 17:30, ese día se ofrece disponibilidad desde las 17:30.
 - La disponibilidad pública no muestra datos personales ni clases de otros alumnos.
 - Se vuelve a comprobar la disponibilidad justo antes de crear el evento.
@@ -43,13 +44,15 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 
 - Next.js con OAuth descartado para producción: el hosting estático no ejecuta backend, la app OAuth en modo Testing caduca el token cada 7 días y publicarla exige dominio propio y páginas de privacidad.
 - GitHub Pages: sus normas no permiten usarlo como hosting gratuito para negocio online o SaaS comercial. Al no haber pagos en la web el riesgo es bajo, pero no es una garantía. Si hubiera problemas, mover el frontend a otro hosting estático gratuito.
-- Reservas siempre en inicios de 30 minutos (aprobado).
+- Inicios de clase cada 15 minutos (se aprobaron 30 al principio y pasó a 15 al definir duraciones de 15 en 15).
 
 - Posible v2: Next.js con base de datos y dominio propio, si el volumen de alumnos crece o se compra un dominio.
 
 ## 7. Riesgos anotados
 
 - **Invitaciones a correos arbitrarios:** cualquiera con el enlace puede hacer que mi cuenta envíe una invitación a cualquier correo. Se acepta de momento. La cuota de 100 destinatarios/día limita el daño. Si la app escala o da problemas, cortar de raíz con una lista de correos autorizados.
+
+- **Campos obligatorios solo en la interfaz:** quien llame directamente a la URL del backend puede reservar sin asignatura.
 
 ## 8. Prueba técnica (validada el 2026-12-09)
 
@@ -67,9 +70,16 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - [x] Frontend: pasos de reserva, calendario mensual, diseño responsive (Vite + React + TypeScript)
 - [x] Configuración: duraciones y horario editables en `CONFIG` al inicio de `Code.gs`
 - [x] Publicado en GitHub Pages (repositorio `reservas-clases`, despliegue automático con GitHub Actions)
+- [x] Prueba completa desde la web publicada y pulido del repositorio (`index.html`, favicon, LICENSE, `docs/`, restos de Vite)
+- [x] Portada de marca (`brand.ts`, siempre visible), modo claro/oscuro y textos finales de la interfaz
+- [ ] Capturas del manual (`img/00-inicio.png` a `img/06-reservada.png`; sin captura de correo)
+- [ ] Ajustes del repositorio en GitHub (descripción, topics, fijarlo en el perfil)
+- [ ] Vista previa al compartir el enlace (etiquetas Open Graph + `public/og-image.png`)
 - [ ] Probar con un alumno real
+- [ ] (Opcional) Código de acceso en las propiedades del script
+- [ ] (Opcional) Exigir la asignatura también en el backend
 - [x] README para el portfolio (en inglés) y manual para alumnos (`MANUAL_ALUMNOS.md`, con marcadores de capturas)
-- [X] Limpieza del prototipo Next.js: revocar el acceso de Google y borrar el cliente OAuth y `.env.local`
+- [x] Limpieza del prototipo Next.js: revocar el acceso de Google y borrar el cliente OAuth y `.env.local`
 
 ## 10. Registro de sesiones
 
@@ -78,3 +88,4 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - **2026-12-09 (después):** prueba técnica de Apps Script superada en todos los puntos (evento con Meet, invitación, aviso por correo, lectura de ocupado y llamada desde página estática). Siguiente: construir el backend definitivo y el frontend.
 - **2026-12-09 (después):** backend definitivo y frontend validados; mejoras de interfaz (próximos huecos, franjas mañana/tarde, datos recordados, resumen de lo elegido), corregido un error de mayúsculas en la confirmación; revisión con el detector de Impeccable sin hallazgos; web publicada en GitHub Pages y funcionando.
 - **2026-12-13:** modo claro/oscuro con interruptor, iconos y estados de carga, `index.html` (idioma, título, noindex, sin parpadeo del tema), favicon propio, LICENSE y capturas del README. Pendiente: limpieza del prototipo antiguo (revocar acceso y cerrar proyecto de Google Cloud), código de acceso en propiedades del script, capturas del manual y lanzamiento con alumnos.
+- **2026-12-17:** portada con identidad y textos finales, asignatura obligatoria, horario de inicio y fin en la reserva, despliegue de GitHub Pages recuperado tras un fallo puntual (se relanzó), limpieza del prototipo antiguo, revisión de README, PROJECT y manual. Pendiente: ajustes del repositorio en GitHub, vista previa al compartir el enlace y capturas del manual.

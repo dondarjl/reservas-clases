@@ -1,12 +1,13 @@
 // Edita aquí tu identidad. Es lo primero que ve el alumno.
 export const BRAND = {
-  name: 'Clases particulares',            // CAMBIA ESTO
-  tagline: 'Javier Lopez Dondarza',        // una frase corta
-  points: [                              // 2-3 líneas cortas
-    'Elige duración, día y hora en menos de un minuto',
-    'Recibirás la invitación con el enlace de Google Meet a tu correo electrónico',
-  ],
+  name: 'Tu nombre o marca',            // CAMBIA ESTO
+  tagline: 'Clases particulares',        // una frase corta
+  points: [
+  'Elige duración, día y hora en menos de un minuto',
+  'La invitación de Google Meet en tu correo',
+  'Sin mensajes de ida y vuelta para cuadrar horarios',
+],
   button: 'Reservar una clase',
   logo: '',                              // opcional: './logo.svg' (archivo en public/). Vacío = icono por defecto
-  showOnce: false,                        // false: no solo la primera vez en cada dispositivo
+  showOnce: false,                       // false: la portada sale siempre; true: solo la primera vez por dispositivo
 };

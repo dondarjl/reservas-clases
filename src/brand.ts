@@ -1,7 +1,7 @@
 // Edita aquí tu identidad. Es lo primero que ve el alumno.
 export const BRAND = {
-  name: 'Tu nombre o marca',            // CAMBIA ESTO
-  tagline: 'Clases particulares',        // una frase corta
+  name: 'Clases particulares',            // CAMBIA ESTO
+  tagline: 'Javier Lopez Dondarza',        // una frase corta
   points: [
   'Elige duración, día y hora en menos de un minuto',
   'La invitación de Google Meet en tu correo',

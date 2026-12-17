@@ -194,7 +194,7 @@ export default function App() {
         <>
       <header>
         <h1>Reserva tu clase</h1>
-        <p className="muted">Horas en horario de España (CET, UTC+1)</p>
+        <p className="muted">Horas en horario de España</p>
         {!done && <div className="bar" aria-hidden="true"><i style={{ width: `${step * 20}%` }} /></div>}
       </header>
       {!done && step > 1 && (

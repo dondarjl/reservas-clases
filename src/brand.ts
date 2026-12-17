@@ -8,5 +8,5 @@ export const BRAND = {
   ],
   button: 'Reservar una clase',
   logo: '',                              // opcional: './logo.svg' (archivo en public/). Vacío = icono por defecto
-  showOnce: true,                        // true: solo la primera vez en cada dispositivo
+  showOnce: false,                        // false: no solo la primera vez en cada dispositivo
 };

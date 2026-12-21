@@ -97,7 +97,7 @@ function doPost(e) {
     const email = String(b.email || '').trim().slice(0, 120);
     const subject = String(b.subject || '').trim().slice(0, 200);
     const notes = String(b.notes || '').trim().slice(0, 1000);
-    if (!name || !/^\S+@\S+\.\S+$/.test(email) || durationList().indexOf(minutes) < 0 ||
+    if (!name || !subject || !/^\S+@\S+\.\S+$/.test(email) || durationList().indexOf(minutes) < 0 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || !/^\d{2}:\d{2}$/.test(b.time)) {
       return json({ error: 'invalid' });
     }

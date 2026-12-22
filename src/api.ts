@@ -20,4 +20,16 @@ export const book = (b: Booking) =>
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita la petición previa (CORS)
     body: JSON.stringify({ code, ...b }),
-  }).then((r) => r.json() as Promise<Res<{ meetLink: string | null }>>);
+  }).then((r) => r.json() as Promise<Res<{ meetLink: string | null; cancelHours: number }>>);
+
+export type BookingInfo = { date: string; time: string; minutes: number; cancellable: boolean };
+// Enlace de cancelación: se autentica con la firma (t), no con el código de acceso.
+export const getBooking = (id: string, t: string) =>
+  fetch(`${API_URL}?action=booking&id=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`)
+    .then((r) => r.json() as Promise<Res<{ booking: BookingInfo; cancelHours: number }>>);
+export const cancelBooking = (id: string, t: string) =>
+  fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'cancel', id, t }),
+  }).then((r) => r.json() as Promise<Res<object>>);

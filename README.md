@@ -18,6 +18,7 @@ A booking web app for my private lessons. A student opens a link, picks a durati
 - Availability computed from my weekly schedule minus anything busy in Google Calendar (classes, blocks, holidays), so Google Calendar is also my admin panel
 - No overlapping bookings, even with simultaneous requests (script-level lock)
 - Google Meet link + email invitation to the student, and an email summary to me
+- Self-service cancellation up to 24 h before the class through a signed link in the invitation (HMAC-SHA256, no database); the slot is freed immediately and both sides are notified
 - Branded welcome screen (name, tagline, logo) editable in `src/brand.ts`
 - Required student name, email and subject; optional comments
 - Times shown in Spanish time (Europe/Madrid); responsive; light/dark mode with manual toggle; keyboard accessible; respects `prefers-reduced-motion`
@@ -63,12 +64,13 @@ Also deliberate: no database and no admin panel for 3–4 students; Google Calen
 - The web app URL is visible in the static frontend and the access code travels in the shared link, so the code is a light barrier, not authentication.
 - Accepted risk: anyone with the link could trigger invitations to arbitrary emails from my account. Apps Script quotas (100 recipients/day) cap the damage; an allow-list of student emails is the planned fix if usage grows.
 - No secrets live in the repository: authorization is held by Google inside the script.
+- Cancellation links are signed with an HMAC secret generated on first use and kept in Script Properties, so they cannot be forged or guessed. Anyone holding a link (for example a forwarded invitation) can cancel that one class, until 24 h before it.
 
 ## Setup
 
 **Backend**
 1. Create a project at [script.google.com](https://script.google.com), paste `backend/Code.gs`, and replace the manifest with `backend/appsscript.json`.
-2. Set `CONFIG.code`, the schedule and durations at the top of `Code.gs`.
+2. Set `CONFIG.code`, `CONFIG.siteUrl` (your published web address), the schedule and durations at the top of `Code.gs`. The backend refuses to answer while the code is still the example value.
 3. Run `autorizar` once, then *Deploy → New deployment → Web app* (execute as **me**, access **anyone**). Copy the `/exec` URL.
 4. After code changes, publish a **new version** of the deployment.
 
@@ -100,7 +102,7 @@ PROJECT.md                 project context and progress log
 ## Roadmap
 
 - Allow-list of student emails
-- Student-side cancel / reschedule links
+- One-step rescheduling (today: cancel, then book again)
 - Server-side validation of required fields (subject is enforced in the UI only)
 - Unit tests for the availability logic (TypeScript backend via `clasp`)
 - Optional v2: Next.js + database + custom domain if the number of students grows

@@ -3,6 +3,8 @@ import type { ChangeEvent } from 'react';
 import { book, getAvailability, getConfig } from './api';
 import type { Days } from './api';
 import { BRAND } from './brand';
+import Cancel from './Cancel';
+import { dateLabel, dateShort, dur, range } from './format';
 
 const ERRORS: Record<string, string> = {
   code: 'Este enlace no es válido. Pídeme uno nuevo.',
@@ -11,7 +13,6 @@ const ERRORS: Record<string, string> = {
   server: 'Algo ha fallado. Inténtalo de nuevo en un momento.',
 };
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 type Theme = 'light' | 'dark';
 const THEME_KEY = 'reservas-theme';
 function initialTheme(): Theme {
@@ -27,9 +28,6 @@ const seenWelcome = () => {
 };
 const FORM_KEY = 'reservas-form';
 const cache = new Map<number, { at: number; days: Days }>(); // disponibilidad reciente por duración
-const dateShort = (d: string) =>
-  cap(new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .format(new Date(d + 'T12:00:00Z')));
 type Form = { name: string; email: string; subject: string; notes: string };
 const savedForm = (): Form => {
   try { return { name: '', email: '', subject: '', ...JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}'), notes: '' }; }
@@ -37,20 +35,7 @@ const savedForm = (): Form => {
 };
 const msg = (e: string) => ERRORS[e] ?? ERRORS.server;
 
-const dur = (m: number) => {
-  const h = Math.floor(m / 60), r = m % 60;
-  return (h ? `${h} h` : '') + (h && r ? ' ' : '') + (r ? `${r} min` : '');
-};
-const dateLabel = (d: string) =>
-  cap(new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-    .format(new Date(d + 'T12:00:00Z')));
-const endTime = (t: string, m: number) => {
-  const [h, mi] = t.split(':').map(Number);
-  const e = h * 60 + mi + m;
-  return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
-};
 
-const range = (t: string, m: number) => `${t}-${endTime(t, m)}`;
 
 const Chevron = ({ dir }: { dir: 'l' | 'r' }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -90,7 +75,7 @@ function Calendar({ days, value, onPick }: { days: Days; value: string; onPick: 
   );
 }
 
-export default function App() {
+function Booking() {
   const [durations, setDurations] = useState<number[]>([]);
   const [step, setStep] = useState(1);
   const [minutes, setMinutes] = useState(0);
@@ -99,6 +84,7 @@ export default function App() {
   const [time, setTime] = useState('');
   const [form, setForm] = useState(savedForm);
   const [meet, setMeet] = useState<string | null>(null);
+  const [cancelHours, setCancelHours] = useState(24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -116,7 +102,6 @@ export default function App() {
   };
 
   const loadConfig = () => {
-    setError('');
     getConfig()
       .then((r) => ('error' in r ? setError(msg(r.error)) : setDurations(r.durations)))
       .catch(() => setError(msg('server')));
@@ -148,7 +133,7 @@ export default function App() {
     try {
       const r = await book({ minutes, date, time, ...form });
       if (!('error' in r)) {
-        setMeet(r.meetLink); setDone(true);
+        setMeet(r.meetLink); setCancelHours(r.cancelHours); setDone(true);
         try { localStorage.setItem(FORM_KEY, JSON.stringify({ name: form.name, email: form.email, subject: form.subject })); } catch { /* sin almacenamiento */ }
         cache.clear();
         return;
@@ -208,6 +193,7 @@ export default function App() {
           <h2 tabIndex={-1}>¡Clase reservada!</h2>
           <p>{dateLabel(date)}, {range(time, minutes)} ({dur(minutes)}).</p>
           <p className="muted">Te hemos enviado la invitación con el enlace de Google Meet a {form.email}.</p>
+          <p className="muted">Puedes cancelar tu clase hasta {cancelHours} h antes desde el enlace de la invitación.</p>
           {meet && <a className="primary" href={meet} target="_blank" rel="noreferrer">Abrir Google Meet</a>}
           <button className="secondary" onClick={again}>Reservar otra clase</button>
         </section>
@@ -227,7 +213,7 @@ export default function App() {
                 ))}
               </div>
               {busy && <p className="muted">Buscando horarios…</p>}
-              {!durations.length && error && <button className="secondary" onClick={loadConfig}>Reintentar</button>}
+              {!durations.length && error && <button className="secondary" onClick={() => { setError(''); loadConfig(); }}>Reintentar</button>}
             </section>
           )}
 
@@ -298,4 +284,11 @@ export default function App() {
       )}
     </main>
   );
+}
+
+const params = new URLSearchParams(window.location.search);
+const cancelId = params.get('cancel'), cancelToken = params.get('t');
+
+export default function App() {
+  return cancelId && cancelToken ? <Cancel id={cancelId} t={cancelToken} /> : <Booking />;
 }

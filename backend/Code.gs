@@ -1,6 +1,8 @@
 // Backend de reservas de clases particulares (Google Apps Script).
 const CONFIG = {
   code: 'cambia-esto',              // mismo código que irá en el enlace (?c=...)
+  siteUrl: 'https://dondarjl.github.io/reservas-clases/', // web publicada (para el enlace de cancelación)
+  cancelHours: 24,                 // plazo para cancelar desde la web
   tz: 'Europe/Madrid',
   durations: { min: 60, max: 180, step: 15 }, // minutos
   startStep: 15,                   // cada cuántos minutos puede empezar una clase
@@ -68,10 +70,52 @@ function availability(minutes) {
   return days;
 }
 
+// ---- Enlaces de cancelación firmados (HMAC) ----
+function secret() {
+  const props = PropertiesService.getScriptProperties();
+  let s = props.getProperty('CANCEL_SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('CANCEL_SECRET', s); }
+  return s;
+}
+function sign(id) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(id, secret())).replace(/=+$/, '').slice(0, 32);
+}
+function validToken(id, t) {
+  if (!/^[a-v0-9]{5,64}$/.test(String(id)) || typeof t !== 'string') return false;
+  const good = sign(id);
+  if (t.length !== good.length) return false;
+  let diff = 0;
+  for (let i = 0; i < good.length; i++) diff |= good.charCodeAt(i) ^ t.charCodeAt(i);
+  return diff === 0;
+}
+const codeOk = c => CONFIG.code !== 'cambia-esto' && c === CONFIG.code; // rechaza el valor de ejemplo
+
+function findBooking(id) {
+  let ev;
+  try { ev = Calendar.Events.get('primary', id); } catch (err) { return null; }
+  if (!ev || ev.status === 'cancelled' || !ev.start || !ev.start.dateTime) return null;
+  const start = new Date(ev.start.dateTime), end = new Date(ev.end.dateTime);
+  return { ev: ev, start: start, end: end, minutes: Math.round((end - start) / 60000),
+           cancellable: start.getTime() - Date.now() >= CONFIG.cancelHours * 36e5 };
+}
+function whenText(start, end) {
+  const day = DAYS_ES[Number(Utilities.formatDate(start, CONFIG.tz, 'u')) % 7];
+  return day + ' ' + Utilities.formatDate(start, CONFIG.tz, 'dd/MM/yyyy HH:mm') + '–' + Utilities.formatDate(end, CONFIG.tz, 'HH:mm');
+}
+
 function doGet(e) {
   try {
     const p = e.parameter;
-    if (p.code !== CONFIG.code) return json({ error: 'code' });
+    if (p.action === 'booking') { // se autentica con la firma del enlace, no con el código de acceso
+      if (!validToken(p.id, p.t)) return json({ error: 'invalid' });
+      const b = findBooking(p.id);
+      if (!b) return json({ error: 'notfound' });
+      return json({ ok: true, cancelHours: CONFIG.cancelHours, booking: {
+        date: Utilities.formatDate(b.start, CONFIG.tz, 'yyyy-MM-dd'),
+        time: Utilities.formatDate(b.start, CONFIG.tz, 'HH:mm'),
+        minutes: b.minutes, cancellable: b.cancellable } });
+    }
+    if (!codeOk(p.code)) return json({ error: 'code' });
     if (p.action === 'config') {
       return json({ ok: true, tz: CONFIG.tz, durations: durationList(), daysAhead: CONFIG.daysAhead });
     }
@@ -91,7 +135,8 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const b = JSON.parse(e.postData.contents);
-    if (b.code !== CONFIG.code) return json({ error: 'code' });
+    if (b.action === 'cancel') return cancelBooking(b, lock);
+    if (!codeOk(b.code)) return json({ error: 'code' });
     const minutes = Number(b.minutes);
     const name = String(b.name || '').trim().slice(0, 100);
     const email = String(b.email || '').trim().slice(0, 120);
@@ -108,10 +153,13 @@ function doPost(e) {
 
     const start = Utilities.parseDate(b.date + ' ' + b.time, CONFIG.tz, 'yyyy-MM-dd HH:mm');
     const end = new Date(start.getTime() + minutes * 60000);
+    const id = Utilities.getUuid().replace(/-/g, ''); // id propio (a-v, 0-9) para poder firmar el enlace antes de crear el evento
+    const link = CONFIG.siteUrl + '?cancel=' + id + '&t=' + sign(id);
     const created = Calendar.Events.insert({
+      id: id,
       summary: 'Clase particular — ' + name,
-      description: 'Alumno: ' + name + ' (' + email + ')' +
-        (subject ? '\nAsignatura: ' + subject : '') + (notes ? '\nComentarios: ' + notes : ''),
+      description: 'Alumno: ' + name + ' (' + email + ')\nAsignatura: ' + subject + (notes ? '\nComentarios: ' + notes : '') +
+        '\n\nCancelar tu clase (hasta ' + CONFIG.cancelHours + ' h antes): ' + link,
       start: { dateTime: start.toISOString(), timeZone: CONFIG.tz },
       end: { dateTime: end.toISOString(), timeZone: CONFIG.tz },
       attendees: [{ email: email, displayName: name }],
@@ -120,8 +168,13 @@ function doPost(e) {
       },
     }, 'primary', { conferenceDataVersion: 1, sendUpdates: 'all' });
 
-    notifyTeacher(name, email, subject, notes, start, end, minutes, created);
-    return json({ ok: true, date: b.date, time: b.time, minutes: minutes, meetLink: created.hangoutLink || null });
+    try { // un fallo del aviso no debe presentarse como fallo de la reserva
+      notifyTeacher('Nueva clase: ' + name, [name + ' (' + email + ') ha reservado una clase.',
+        'Cuándo: ' + whenText(start, end) + ' (' + minutes + ' min, hora de Madrid)', 'Asignatura: ' + subject,
+        notes ? 'Comentarios: ' + notes : '', created.hangoutLink ? 'Google Meet: ' + created.hangoutLink : '',
+        created.htmlLink ? 'Evento: ' + created.htmlLink : '']);
+    } catch (err) { console.error('Aviso al profesor', err); }
+    return json({ ok: true, date: b.date, time: b.time, minutes: minutes, cancelHours: CONFIG.cancelHours, meetLink: created.hangoutLink || null });
   } catch (err) {
     console.error(err);
     return json({ error: 'server' });
@@ -130,17 +183,20 @@ function doPost(e) {
   }
 }
 
-function notifyTeacher(name, email, subject, notes, start, end, minutes, created) {
-  const day = DAYS_ES[Number(Utilities.formatDate(start, CONFIG.tz, 'u')) % 7];
-  const when = day + ' ' + Utilities.formatDate(start, CONFIG.tz, 'dd/MM/yyyy HH:mm') +
-    '–' + Utilities.formatDate(end, CONFIG.tz, 'HH:mm');
-  const body = [
-    name + ' (' + email + ') ha reservado una clase.',
-    'Cuándo: ' + when + ' (' + minutes + ' min, hora de Madrid)',
-    subject ? 'Asignatura: ' + subject : '',
-    notes ? 'Comentarios: ' + notes : '',
-    created.hangoutLink ? 'Google Meet: ' + created.hangoutLink : '',
-    created.htmlLink ? 'Evento: ' + created.htmlLink : '',
-  ].filter(Boolean).join('\n');
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Nueva clase: ' + name + ' — ' + when, body);
+function cancelBooking(b, lock) {
+  if (!validToken(b.id, b.t)) return json({ error: 'invalid' });
+  lock.waitLock(15000);
+  const bk = findBooking(b.id);
+  if (!bk) return json({ error: 'notfound' });
+  if (!bk.cancellable) return json({ error: 'toolate', cancelHours: CONFIG.cancelHours });
+  Calendar.Events.remove('primary', b.id, { sendUpdates: 'all' }); // Google avisa al alumno
+  try {
+    notifyTeacher('Clase cancelada: ' + bk.ev.summary, ['El alumno ha cancelado su clase desde el enlace.',
+      bk.ev.summary, 'Era: ' + whenText(bk.start, bk.end), 'El hueco ya está libre.']);
+  } catch (err) { console.error('Aviso de cancelación', err); }
+  return json({ ok: true });
+}
+
+function notifyTeacher(subject, lines) {
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, lines.filter(Boolean).join('\n'));
 }

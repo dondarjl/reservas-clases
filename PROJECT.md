@@ -15,7 +15,8 @@ Objetivos: (1) que me sea útil de verdad a mí y a mis alumnos; (2) que sea un 
 2. **Fecha:** calendario mensual; días sin disponibilidad deshabilitados.
 3. **Hora:** botones con las horas de inicio posibles según la duración; si no hay, mensaje de que no quedan horarios ese día.
 4. **Datos:** nombre, correo y asignatura (obligatorios), comentarios (opcional). La asignatura solo se exige en la interfaz.
-5. **Confirmación:** resumen con día, horario de inicio y fin (16:00-17:00) y duración; al confirmar se reserva y se envían los correos.
+5. **Cancelación:** el alumno cancela desde el enlace firmado de la invitación hasta 24 h antes (`CONFIG.cancelHours`); fuera de plazo debe contactar conmigo. Cambiar la hora = cancelar y reservar otra.
+6. **Confirmación (detalle):** resumen con día, horario de inicio y fin (16:00-17:00) y duración; al confirmar se reserva y se envían los correos.
 
 Diseño minimalista tipo Calendly / Microsoft Bookings, responsive (móvil y ordenador). Horas siempre en **Europe/Madrid**; la interfaz indica «horario de España (CET, UTC+1)» (en verano España está en UTC+2, así que esa etiqueta es inexacta de finales de marzo a finales de octubre). Objetivo: reservar en menos de un minuto.
 
@@ -54,6 +55,8 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 
 - **Campos obligatorios solo en la interfaz:** quien llame directamente a la URL del backend puede reservar sin asignatura.
 
+- **Enlace de cancelación:** quien tenga el enlace de una invitación puede cancelar esa clase (hasta 24 h antes). No da acceso a nada más.
+
 ## 8. Prueba técnica (validada el 2026-12-09)
 
 - [x] Apps Script puede crear un evento con Google Meet e invitar al alumno por correo.
@@ -75,6 +78,9 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - [ ] Capturas del manual (`img/00-inicio.png` a `img/06-reservada.png`; sin captura de correo)
 - [ ] Ajustes del repositorio en GitHub (descripción, topics, fijarlo en el perfil)
 - [ ] Vista previa al compartir el enlace (etiquetas Open Graph + `public/og-image.png`)
+- [x] Cancelación por el alumno hasta 24 h antes (enlace firmado HMAC, secreto en Script Properties; avisos a alumno y profesor)
+- [x] Auditoría de calidad, funcionalidad y seguridad; asignatura obligatoria también en el backend; aviso al profesor protegido
+- [ ] Desplegar la versión nueva de `Code.gs` (conservando mi código de acceso y `siteUrl`) y probar la cancelación de punta a punta
 - [ ] Probar con un alumno real
 - [ ] (Opcional) Código de acceso en las propiedades del script
 - [ ] (Opcional) Exigir la asignatura también en el backend
@@ -89,3 +95,4 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - **2026-12-09 (después):** backend definitivo y frontend validados; mejoras de interfaz (próximos huecos, franjas mañana/tarde, datos recordados, resumen de lo elegido), corregido un error de mayúsculas en la confirmación; revisión con el detector de Impeccable sin hallazgos; web publicada en GitHub Pages y funcionando.
 - **2026-12-13:** modo claro/oscuro con interruptor, iconos y estados de carga, `index.html` (idioma, título, noindex, sin parpadeo del tema), favicon propio, LICENSE y capturas del README. Pendiente: limpieza del prototipo antiguo (revocar acceso y cerrar proyecto de Google Cloud), código de acceso en propiedades del script, capturas del manual y lanzamiento con alumnos.
 - **2026-12-17:** portada con identidad y textos finales, asignatura obligatoria, horario de inicio y fin en la reserva, despliegue de GitHub Pages recuperado tras un fallo puntual (se relanzó), limpieza del prototipo antiguo, revisión de README, PROJECT y manual. Pendiente: ajustes del repositorio en GitHub, vista previa al compartir el enlace y capturas del manual.
+- **2026-12-21:** auditoría completa (sin secretos en el historial, 0 vulnerabilidades, 14 pruebas de disponibilidad incluido el cambio de hora). Construida la cancelación con plazo de 24 h (21 pruebas del backend), corregido el aviso al profesor, rechazo del código de ejemplo y asignatura obligatoria en el servidor. Pendiente de desplegar.

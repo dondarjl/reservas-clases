@@ -17,6 +17,7 @@ A booking web app for my private lessons. A student opens a link, picks a durati
 - Durations from 60 to 180 minutes in 15-minute steps; only start times that fit the **whole** class are offered
 - Availability computed from my weekly schedule minus anything busy in Google Calendar (classes, blocks, holidays), so Google Calendar is also my admin panel
 - No overlapping bookings, even with simultaneous requests (script-level lock)
+- Whole days can be blocked from Google Calendar: an all-day event whose title contains a keyword ("vacaciones", "no disponible"...) blocks those days, even though Google marks all-day events as *Free* by default; several calendars can be checked at once, and an unreadable calendar fails loudly instead of being ignored
 - Google Meet link + email invitation to the student, and an email summary to me
 - Self-service cancellation up to 24 h before the class through a signed link in the invitation (HMAC-SHA256, no database); the slot is freed immediately and both sides are notified
 - Branded welcome screen (name, tagline, logo) editable in `src/brand.ts`
@@ -70,7 +71,7 @@ Also deliberate: no database and no admin panel for 3–4 students; Google Calen
 
 **Backend**
 1. Create a project at [script.google.com](https://script.google.com), paste `backend/Code.gs`, and replace the manifest with `backend/appsscript.json`.
-2. Set `CONFIG.code`, `CONFIG.siteUrl` (your published web address), the schedule and durations at the top of `Code.gs`. The backend refuses to answer while the code is still the example value.
+2. Set `CONFIG.code`, `CONFIG.calendars`, `CONFIG.blockKeywords`, `CONFIG.siteUrl` (your published web address), the schedule and durations at the top of `Code.gs`. The backend refuses to answer while the code is still the example value.
 3. Run `autorizar` once, then *Deploy → New deployment → Web app* (execute as **me**, access **anyone**). Copy the `/exec` URL.
 4. After code changes, publish a **new version** of the deployment.
 

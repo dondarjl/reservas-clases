@@ -3,6 +3,12 @@ const CONFIG = {
   code: 'cambia-esto',              // mismo código que irá en el enlace (?c=...)
   siteUrl: 'https://dondarjl.github.io/reservas-clases/', // web publicada (para el enlace de cancelación)
   cancelHours: 24,                 // plazo para cancelar desde la web
+  // Calendarios que se comprueban. 'primary' es el principal; añade aquí otros (universidad, trabajo...)
+  // con su ID (Configuración del calendario > Integrar el calendario > ID del calendario).
+  calendars: ['primary'],
+  // Un evento de DÍA COMPLETO cuyo título contenga alguna de estas palabras bloquea esos días enteros
+  // (sin distinguir mayúsculas ni tildes), aunque Google lo marque como "Libre".
+  blockKeywords: ['vacaciones', 'no disponible', 'indisponible', 'bloqueado', 'bloqueo'],
   tz: 'Europe/Madrid',
   durations: { min: 60, max: 180, step: 15 }, // minutos
   startStep: 15,                   // cada cuántos minutos puede empezar una clase
@@ -37,9 +43,45 @@ function durationList() {
 
 function getBusy(from, to) {
   const res = Calendar.Freebusy.query({
-    timeMin: from.toISOString(), timeMax: to.toISOString(), items: [{ id: 'primary' }],
+    timeMin: from.toISOString(), timeMax: to.toISOString(), items: CONFIG.calendars.map(id => ({ id: id })),
   });
-  return res.calendars.primary.busy.map(b => [new Date(b.start).getTime(), new Date(b.end).getTime()]);
+  let busy = [];
+  CONFIG.calendars.forEach(id => {
+    const c = res.calendars[id];
+    // Si un calendario no se puede leer, se falla en lugar de ignorarlo (evitaría dobles reservas sin avisar).
+    if (!c || (c.errors && c.errors.length)) throw new Error('No se puede leer el calendario ' + id);
+    busy = busy.concat(c.busy || []);
+  });
+  return busy.map(b => [new Date(b.start).getTime(), new Date(b.end).getTime()]);
+}
+
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Días completos bloqueados por eventos de día completo con una palabra clave en el título.
+function blockedDates(now) {
+  const keys = CONFIG.blockKeywords.map(norm);
+  const out = {};
+  const horizon = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
+  CONFIG.calendars.forEach(id => {
+    let token;
+    do {
+      const page = Calendar.Events.list(id, {
+        timeMin: now.toISOString(), timeMax: horizon.toISOString(),
+        singleEvents: true, maxResults: 250, pageToken: token,
+      });
+      (page.items || []).forEach(ev => {
+        if (ev.status === 'cancelled' || !ev.start || !ev.start.date) return; // solo eventos de día completo
+        const title = norm(ev.summary);
+        if (!keys.some(k => title.indexOf(k) >= 0)) return;
+        // start.date es inclusivo y end.date exclusivo
+        for (let d = new Date(ev.start.date + 'T12:00:00Z'), end = new Date(ev.end.date + 'T12:00:00Z'); d < end; d = new Date(d.getTime() + 864e5)) {
+          out[d.toISOString().slice(0, 10)] = true;
+        }
+      });
+      token = page.nextPageToken;
+    } while (token);
+  });
+  return out;
 }
 
 // Devuelve { 'yyyy-MM-dd': ['16:00', '16:15', ...] } con los inicios que permiten
@@ -47,6 +89,7 @@ function getBusy(from, to) {
 function availability(minutes) {
   const now = new Date();
   const busy = getBusy(now, new Date(now.getTime() + CONFIG.daysAhead * 864e5));
+  const blocked = blockedDates(now);
   const earliest = now.getTime() + CONFIG.minNoticeHours * 36e5;
   const todayNoon = Utilities.parseDate(
     Utilities.formatDate(now, CONFIG.tz, 'yyyy-MM-dd') + ' 12:00', CONFIG.tz, 'yyyy-MM-dd HH:mm');
@@ -55,6 +98,7 @@ function availability(minutes) {
     const day = new Date(todayNoon.getTime() + i * 864e5);
     const date = Utilities.formatDate(day, CONFIG.tz, 'yyyy-MM-dd');
     const dow = Number(Utilities.formatDate(day, CONFIG.tz, 'u')) % 7;
+    if (blocked[date]) continue; // día completo bloqueado
     const times = [];
     (CONFIG.schedule[dow] || []).forEach(([from, to]) => {
       const base = Utilities.parseDate(date + ' ' + pad(from) + ':00', CONFIG.tz, 'yyyy-MM-dd HH:mm').getTime();
@@ -154,7 +198,7 @@ function doPost(e) {
     const start = Utilities.parseDate(b.date + ' ' + b.time, CONFIG.tz, 'yyyy-MM-dd HH:mm');
     const end = new Date(start.getTime() + minutes * 60000);
     const id = Utilities.getUuid().replace(/-/g, ''); // id propio (a-v, 0-9) para poder firmar el enlace antes de crear el evento
-    const link = CONFIG.siteUrl + '?cancel=' + id + '&t=' + sign(id);
+    const link = CONFIG.siteUrl + '?cancel=' + id + '.' + sign(id); // un solo parámetro: no depende del &
     const created = Calendar.Events.insert({
       id: id,
       summary: 'Clase particular — ' + name,

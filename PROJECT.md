@@ -25,6 +25,8 @@ Diseño minimalista tipo Calendly / Microsoft Bookings, responsive (móvil y ord
 - Se parte de mi horario habitual y se descuenta todo lo ocupado en mi Google Calendar (clases, bloqueos, vacaciones).
 - Los inicios se calculan **cada 15 minutos** (coherente con las duraciones de 15 en 15), y solo se ofrecen los que permiten acabar la clase entera dentro del horario y sin tocar nada ocupado.
 - Nunca dos reservas solapadas. Ejemplo: si hay clase el martes de 16:00 a 17:30, ese día se ofrece disponibilidad desde las 17:30.
+- **Días completos bloqueados:** un evento de día completo con una palabra clave en el título (`CONFIG.blockKeywords`: vacaciones, no disponible, indisponible, bloqueado, bloqueo) bloquea esos días, aunque Google lo marque como «Libre». También funciona un evento marcado como «Ocupado». Los eventos de día completo sin palabra clave (cumpleaños...) no bloquean.
+- **Varios calendarios:** `CONFIG.calendars` (por defecto solo `primary`); si un calendario no se puede leer, el backend falla en vez de ignorarlo.
 - La disponibilidad pública no muestra datos personales ni clases de otros alumnos.
 - Se vuelve a comprobar la disponibilidad justo antes de crear el evento.
 
@@ -81,6 +83,8 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - [x] Cancelación por el alumno hasta 24 h antes (enlace firmado HMAC, secreto en Script Properties; avisos a alumno y profesor)
 - [x] Auditoría de calidad, funcionalidad y seguridad; asignatura obligatoria también en el backend; aviso al profesor protegido
 - [ ] Desplegar la versión nueva de `Code.gs` (conservando mi código de acceso y `siteUrl`) y probar la cancelación de punta a punta
+- [x] Bloqueo de días completos por palabra clave y consulta de varios calendarios (37 pruebas del backend en total)
+- [ ] Desplegar esta versión de `Code.gs` y probar un bloqueo de vacaciones real
 - [ ] Probar con un alumno real
 - [ ] (Opcional) Código de acceso en las propiedades del script
 - [ ] (Opcional) Exigir la asignatura también en el backend
@@ -96,3 +100,4 @@ Se construyó y validó en local una versión con Next.js + Google Calendar API 
 - **2026-12-13:** modo claro/oscuro con interruptor, iconos y estados de carga, `index.html` (idioma, título, noindex, sin parpadeo del tema), favicon propio, LICENSE y capturas del README. Pendiente: limpieza del prototipo antiguo (revocar acceso y cerrar proyecto de Google Cloud), código de acceso en propiedades del script, capturas del manual y lanzamiento con alumnos.
 - **2026-12-17:** portada con identidad y textos finales, asignatura obligatoria, horario de inicio y fin en la reserva, despliegue de GitHub Pages recuperado tras un fallo puntual (se relanzó), limpieza del prototipo antiguo, revisión de README, PROJECT y manual. Pendiente: ajustes del repositorio en GitHub, vista previa al compartir el enlace y capturas del manual.
 - **2026-12-21:** auditoría completa (sin secretos en el historial, 0 vulnerabilidades, 14 pruebas de disponibilidad incluido el cambio de hora). Construida la cancelación con plazo de 24 h (21 pruebas del backend), corregido el aviso al profesor, rechazo del código de ejemplo y asignatura obligatoria en el servidor. Pendiente de desplegar.
+- **2026-12-23:** detectado que los eventos de día completo no bloqueaban (Google los marca como «Libre») y que solo se leía el calendario principal. Añadido el bloqueo por palabra clave en días completos y la lectura de varios calendarios. Pendiente de desplegar.

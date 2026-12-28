@@ -10,6 +10,10 @@ const ERRORS: Record<string, string> = {
   code: 'Este enlace no es válido. Pídeme uno nuevo.',
   invalid: 'Revisa los datos e inténtalo de nuevo.',
   unavailable: 'Ese horario acaba de ocuparse. Elige otro.',
+  notallowed: 'Correo no autorizado. Revísalo o contacta conmigo.',
+  badtext: 'No se admiten enlaces ni símbolos especiales en el nombre, la asignatura o los comentarios.',
+  busy: 'Hoy ya se han hecho muchas reservas. Inténtalo mañana o contacta conmigo.',
+  paused: 'Las reservas están en pausa temporalmente. Contacta conmigo.',
   server: 'Algo ha fallado. Inténtalo de nuevo en un momento.',
 };
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -139,7 +143,10 @@ function Booking() {
         return;
       }
       if (r.error === 'unavailable') { cache.delete(minutes); await loadDays(minutes); setTime(''); setStep(3); }
-      setError(msg(r.error));
+      else if (['notallowed', 'badtext', 'invalid'].includes(r.error)) setStep(4); // para corregir los datos
+      setError(r.error === 'limit'
+        ? `Ya tienes ${r.max ?? 4} clases reservadas, que es el máximo. Cancela una con el enlace de su invitación o contacta conmigo.`
+        : msg(r.error));
     } catch { setError(msg('server')); }
     finally { setBusy(false); }
   }
@@ -256,10 +263,10 @@ function Booking() {
           {step === 4 && (
             <section>
               <h2 tabIndex={-1}>Tus datos</h2>
-              <label>Nombre<input value={form.name} onChange={set('name')} autoComplete="name" /></label>
+              <label>Nombre<input maxLength={60} value={form.name} onChange={set('name')} autoComplete="name" /></label>
               <label>Correo electrónico<input type="email" value={form.email} onChange={set('email')} autoComplete="email" /></label>
-              <label>Asignatura<input value={form.subject} onChange={set('subject')} /></label>
-              <label>Comentarios (opcional)<input value={form.notes} onChange={set('notes')} /></label>
+              <label>Asignatura<input maxLength={80} value={form.subject} onChange={set('subject')} /></label>
+              <label>Comentarios (opcional)<input maxLength={300} value={form.notes} onChange={set('notes')} /></label>
               <button className="primary" disabled={!valid} onClick={() => setStep(5)}>Continuar</button>
             </section>
           )}
@@ -287,8 +294,11 @@ function Booking() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const cancelId = params.get('cancel'), cancelToken = params.get('t');
+// Formatos: ?cancel=ID.FIRMA (actual) y ?cancel=ID&t=FIRMA (anterior, también si el correo escapó el & como &amp;)
+const cancelParam = params.get('cancel');
+const [cancelId, cancelSig] = cancelParam ? cancelParam.split('.') : [null, null];
+const cancelToken = cancelSig ?? params.get('t') ?? params.get('amp;t') ?? '';
 
 export default function App() {
-  return cancelId && cancelToken ? <Cancel id={cancelId} t={cancelToken} /> : <Booking />;
+  return cancelId ? <Cancel id={cancelId} t={cancelToken} /> : <Booking />;
 }

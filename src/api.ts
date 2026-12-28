@@ -8,7 +8,7 @@ export type Booking = {
   minutes: number; date: string; time: string;
   name: string; email: string; subject: string; notes: string;
 };
-type Res<T> = ({ ok: true } & T) | { error: string };
+type Res<T> = ({ ok: true } & T) | { error: string; max?: number };
 
 const get = <T>(extra: string) =>
   fetch(`${API_URL}?code=${encodeURIComponent(code)}${extra}`).then((r) => r.json() as Promise<Res<T>>);

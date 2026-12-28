@@ -3,6 +3,8 @@ const CONFIG = {
   code: 'cambia-esto',              // mismo código que irá en el enlace (?c=...)
   siteUrl: 'https://dondarjl.github.io/reservas-clases/', // web publicada (para el enlace de cancelación)
   cancelHours: 24,                 // plazo para cancelar desde la web
+  maxActivePerStudent: 4,          // reservas futuras simultáneas por alumno
+  maxPerDay: 10,                   // reservas nuevas como máximo por día (entre todos)
   // Calendarios que se comprueban. 'primary' es el principal; añade aquí otros (universidad, trabajo...)
   // con su ID (Configuración del calendario > Integrar el calendario > ID del calendario).
   calendars: ['primary'],
@@ -147,6 +149,70 @@ function whenText(start, end) {
   return day + ' ' + Utilities.formatDate(start, CONFIG.tz, 'dd/MM/yyyy HH:mm') + '–' + Utilities.formatDate(end, CONFIG.tz, 'HH:mm');
 }
 
+// ---- Seguridad: lista de alumnos, texto libre, límites y pausa ----
+// Propiedades del script (Configuración del proyecto > Propiedades de la secuencia de comandos):
+//   ALLOWED_EMAILS   correos de los alumnos, separados por comas (sin ellos nadie puede reservar)
+//   BOOKINGS_PAUSED  'true' para pausar las reservas al instante (las cancelaciones siguen funcionando)
+const prop = k => PropertiesService.getScriptProperties().getProperty(k);
+const paused = () => prop('BOOKINGS_PAUSED') === 'true';
+function allowedEmails() {
+  return String(prop('ALLOWED_EMAILS') || '').split(/[\s,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+}
+
+const cleanText = s => String(s || '').replace(/[\u0000-\u001F\u007F]+/g, ' ').replace(/\s+/g, ' ').trim();
+const esc = s => s.replace(/&/g, '&amp;'); // la descripción del evento admite HTML; < y > ya están excluidos
+// Detecta enlaces, dominios y direcciones escritos como texto (Calendar convierte en enlace las URL en texto plano).
+function linkLike(s) {
+  const t = s.replace(/(\d)\.([ªº])/g, '$1$2'); // «1.º Bachillerato» es válido
+  return /(https?|ftp|file)\s*:|\/\/|www|@|\p{L}\.[\p{L}\d]|\d\.\p{L}/iu.test(t);
+}
+function textsOk(name, subject, notes) {
+  return name.length > 0 && name.length <= 60 && /^\p{L}[\p{L}\p{M} .'’-]*$/u.test(name) &&
+    subject.length > 0 && subject.length <= 80 && /^[\p{L}\p{N} .,;:()+\/&'’ªº¿?¡!-]+$/u.test(subject) &&
+    notes.length <= 300 && /^[\p{L}\p{N} .,;:()+\/&'’ªº¿?¡!"“”%€#=*_-]*$/u.test(notes) &&
+    !linkLike(name) && !linkLike(subject) && !linkLike(notes);
+}
+
+function alertTeacher(kind, detail) { // como máximo un aviso por hora y tipo, sin texto del atacante
+  try {
+    const props = PropertiesService.getScriptProperties(), key = 'ALERT_' + kind;
+    if (Date.now() - Number(props.getProperty(key) || 0) < 36e5) return;
+    props.setProperty(key, String(Date.now()));
+    notifyTeacher('Aviso de seguridad: ' + kind, [detail, 'Si no esperabas esto, pausa las reservas con BOOKINGS_PAUSED=true y cambia el código de acceso.']);
+  } catch (err) { console.error('Aviso', err); }
+}
+
+function activeBookings(email) { // reservas futuras de ese alumno
+  const now = new Date(), horizon = new Date(now.getTime() + CONFIG.daysAhead * 864e5);
+  let n = 0, token;
+  do {
+    const page = Calendar.Events.list('primary', { q: email, timeMin: now.toISOString(), timeMax: horizon.toISOString(),
+      singleEvents: true, maxResults: 250, pageToken: token });
+    (page.items || []).forEach(ev => {
+      if (ev.status === 'cancelled' || String(ev.summary || '').indexOf('Clase particular') !== 0) return;
+      if ((ev.attendees || []).some(a => String(a.email || '').toLowerCase() === email)) n++;
+    });
+    token = page.nextPageToken;
+  } while (token);
+  return n;
+}
+function dailyCount() {
+  const today = Utilities.formatDate(new Date(), CONFIG.tz, 'yyyy-MM-dd'), p = String(prop('DAILY') || '').split('|');
+  return { today: today, n: p[0] === today ? Number(p[1]) : 0 };
+}
+function bumpDaily() {
+  const c = dailyCount();
+  PropertiesService.getScriptProperties().setProperty('DAILY', c.today + '|' + (c.n + 1));
+}
+
+// Ejecútala desde el editor para ver el estado de la configuración (aparece en el registro de ejecución).
+function comprobarConfiguracion() {
+  console.log('Código de acceso: ' + (CONFIG.code === 'cambia-esto' ? 'SIN CAMBIAR (el backend rechaza todo)' : 'configurado'));
+  console.log('Alumnos autorizados: ' + allowedEmails().length + (allowedEmails().length ? '' : ' (nadie podrá reservar)'));
+  console.log('Reservas en pausa: ' + (paused() ? 'SÍ' : 'no'));
+  console.log('Calendarios: ' + CONFIG.calendars.join(', ') + ' | Web: ' + CONFIG.siteUrl);
+}
+
 function doGet(e) {
   try {
     const p = e.parameter;
@@ -160,6 +226,7 @@ function doGet(e) {
         minutes: b.minutes, cancellable: b.cancellable } });
     }
     if (!codeOk(p.code)) return json({ error: 'code' });
+    if (paused()) return json({ error: 'paused' });
     if (p.action === 'config') {
       return json({ ok: true, tz: CONFIG.tz, durations: durationList(), daysAhead: CONFIG.daysAhead });
     }
@@ -181,18 +248,33 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     if (b.action === 'cancel') return cancelBooking(b, lock);
     if (!codeOk(b.code)) return json({ error: 'code' });
+    if (paused()) return json({ error: 'paused' });
     const minutes = Number(b.minutes);
-    const name = String(b.name || '').trim().slice(0, 100);
-    const email = String(b.email || '').trim().slice(0, 120);
-    const subject = String(b.subject || '').trim().slice(0, 200);
-    const notes = String(b.notes || '').trim().slice(0, 1000);
-    if (!name || !subject || !/^\S+@\S+\.\S+$/.test(email) || durationList().indexOf(minutes) < 0 ||
+    const name = cleanText(b.name), email = String(b.email || '').trim().toLowerCase();
+    const subject = cleanText(b.subject), notes = cleanText(b.notes);
+    if (!name || !subject || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || email.length > 120 || durationList().indexOf(minutes) < 0 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || !/^\d{2}:\d{2}$/.test(b.time)) {
       return json({ error: 'invalid' });
+    }
+    if (allowedEmails().indexOf(email) < 0) {
+      alertTeacher('correo no autorizado', 'Se rechazó una reserva con un correo que no está en la lista de alumnos (ALLOWED_EMAILS).');
+      return json({ error: 'notallowed' });
+    }
+    if (!textsOk(name, subject, notes)) {
+      alertTeacher('texto rechazado', 'Se rechazó una reserva porque el nombre, la asignatura o los comentarios parecían contener enlaces o símbolos no permitidos.');
+      return json({ error: 'badtext' });
     }
 
     // El bloqueo hace que dos reservas simultáneas se procesen una detrás de otra.
     lock.waitLock(15000);
+    if (activeBookings(email) >= CONFIG.maxActivePerStudent) {
+      alertTeacher('límite de reservas', 'Un alumno ha intentado superar el máximo de ' + CONFIG.maxActivePerStudent + ' reservas activas.');
+      return json({ error: 'limit', max: CONFIG.maxActivePerStudent });
+    }
+    if (dailyCount().n >= CONFIG.maxPerDay) {
+      alertTeacher('tope diario', 'Se ha alcanzado el máximo de ' + CONFIG.maxPerDay + ' reservas nuevas en un día.');
+      return json({ error: 'busy' });
+    }
     if ((availability(minutes)[b.date] || []).indexOf(b.time) < 0) return json({ error: 'unavailable' });
 
     const start = Utilities.parseDate(b.date + ' ' + b.time, CONFIG.tz, 'yyyy-MM-dd HH:mm');
@@ -202,7 +284,7 @@ function doPost(e) {
     const created = Calendar.Events.insert({
       id: id,
       summary: 'Clase particular — ' + name,
-      description: 'Alumno: ' + name + ' (' + email + ')\nAsignatura: ' + subject + (notes ? '\nComentarios: ' + notes : '') +
+      description: 'Alumno: ' + esc(name) + ' (' + email + ')\nAsignatura: ' + esc(subject) + (notes ? '\nComentarios: ' + esc(notes) : '') +
         '\n\nCancelar tu clase (hasta ' + CONFIG.cancelHours + ' h antes): ' + link,
       start: { dateTime: start.toISOString(), timeZone: CONFIG.tz },
       end: { dateTime: end.toISOString(), timeZone: CONFIG.tz },
@@ -212,6 +294,7 @@ function doPost(e) {
       },
     }, 'primary', { conferenceDataVersion: 1, sendUpdates: 'all' });
 
+    bumpDaily();
     try { // un fallo del aviso no debe presentarse como fallo de la reserva
       notifyTeacher('Nueva clase: ' + name, [name + ' (' + email + ') ha reservado una clase.',
         'Cuándo: ' + whenText(start, end) + ' (' + minutes + ' min, hora de Madrid)', 'Asignatura: ' + subject,
